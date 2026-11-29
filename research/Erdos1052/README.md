@@ -4,6 +4,7 @@ The open target is finiteness of all unitary perfect numbers. Write $a=v_2(n)$. 
 
 | Lean endpoint | Hypotheses and conclusion |
 |---|---|
+| `Erdos1052Polylog.repeated_mass_in_polylog` | There is an absolute integer $D$ such that, for $a\ge42$, repeated odd primes $r\le (1+\lfloor\log_2(a+3)\rfloor)^D$ contribute reciprocal mass greater than $10^{-15}$. |
 | `Erdos1052ForestTransfer.repeated_mass_in_every_power` | For each integer $d\ge1$ and all sufficiently large $a$, the reciprocals of **repeated** odd prime bases satisfying $r^d\le a+1$ sum to more than $10^{-15}$. The exponent threshold can depend on $d$. |
 | `Erdos1052ForestTransfer.repeat_mass_gt` | For every $a\ge42$, the reciprocals of the repeated odd prime bases sum to more than $10^{-13}$. Only finitely many unitary perfect numbers violate this bound. If there are at most $K$ repeated bases, one is smaller than $10^{13}K$. |
 | `Erdos1052LeafWeights.three_le_repeated_card_of_three_not_dvd` | If $3\nmid n$, there are at least three distinct repeated odd prime bases. After removing any one base, the sum of the reciprocals of the others is greater than $1/256$. |
@@ -49,3 +50,15 @@ UniformRepeat  SubpowerResult
 PureNumerics checks all 216 numerical deficit or pivot decisions by kernel reduction. The full tree takes around three minutes with the two-level divisor lookup. UniformRepeat applies it to the definition of unitary perfection.
 
 The subpower theorem uses arithmetic progressions in an interval from $X$ to $X^d$. If the repeated primes below $X$ have small reciprocal sum, there are many primes $q$ beyond the fixed prefix which cannot divide any relevant $p+1$. Hence the possible $p$ occupy a small fraction of the invertible residue classes modulo the product of these $q$. Mathlib’s pole decomposition for the von Mangoldt series in an arithmetic progression gives a reciprocal-sum bound for each class. This contradicts the positive sum forced by the finite tree. The threshold for a given $d$ need not be effective in this proof.
+
+## A polylogarithmic cutoff
+
+Every solution with $a\ge42$ has more than $10^{-15}$ of its repeated-prime reciprocal mass below a single fixed power of $1+\lfloor\log_2(a+3)\rfloor$. The proof uses the finite tree to find a set of primes $p$ carrying positive reciprocal mass. Every prime factor of $p+1$ divides the fixed wheel or is a repeated base. In the shell $2^j\le p<2^{j+1}$, Selberg's upper-bound sieve excludes $0$ at every eligible prime and also excludes $-1$ at eligible primes up to $2^l$. The quadratic weights, interval remainders and divisor sum are finite. A lower bound for the divisor sum comes from pairs of coprime squarefree integers in a fixed arithmetic progression. Summing over shells gives a bound proportional to $(1+\log J)/l$ up to $2^J$. An absolute exponent $D$ makes this smaller than the mass forced by the tree.
+
+Use these modules in order after the previous build. The proof constructs a suitable $D$ by existence. It does not give a useful numerical value for the exponent.
+
+```text
+RoughCRT  RoughInterval  RoughError  OptimalSelberg  ShellScale  DyadicMass  SelbergDenominator
+GridCharge  RoughModel  RoughSieve  RoughDyadic  ActualGrid  DyadicLeafSieve
+ShiftedShell  PolylogResult
+```
