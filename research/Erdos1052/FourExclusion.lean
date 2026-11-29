@@ -93,13 +93,19 @@ theorem binary_head_subset {n : ℕ} (hn : n ≠ 0) (ha : 0 < n.factorization 2)
   · exact two_mem_of_exp_pos hn ha
   · exact (head_mem hs hu).1
 
-theorem repeated_mem {n p : ℕ} (hn : Erdos1052.IsUnitaryPerfect n) (hs : ordinary n = head)
-    (hp : p ∈ repeated n) :
+theorem outside_ordinary_mem {n p : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hs : head ⊆ ordinary n)
+    (hp : p ∈ n.primeFactors \ insert 2 (ordinary n)) :
     p ∈ n.primeFactors ∧ p.Prime ∧ 11 ≤ p ∧ p ≠ 13 ∧ 2 ≤ n.factorization p ∧
       ¬3 ∣ block n p ∧ ¬7 ∣ block n p := by
   obtain ⟨hpf, hout⟩ := mem_sdiff.mp hp
   have hp2 : p ≠ 2 := fun eq => hout (mem_insert.mpr (Or.inl eq))
-  have hpH : p ∉ head := fun hm => hout (mem_insert_of_mem hm)
+  have hpS : p ∉ ordinary n := fun hm => hout (mem_insert_of_mem hm)
+  have hpH : p ∉ head := fun hm => hpS (hs hm)
+  have in_head : ∀ p ∈ head, p ∈ n.primeFactors ∧ n.factorization p = 1 := by
+    intro p hp
+    obtain ⟨hpf, _, he⟩ := mem_filter.mp (hs hp)
+    exact ⟨hpf, he⟩
   have hp13 : p ≠ 13 := fun eq => hpH (eq ▸ (by decide : 13 ∈ head))
   have hpr := Nat.prime_of_mem_primeFactors hpf
   have hp11 : 11 ≤ p := by
@@ -109,20 +115,51 @@ theorem repeated_mem {n p : ℕ} (hn : Erdos1052.IsUnitaryPerfect n) (hs : ordin
   have he : 2 ≤ n.factorization p := by
     by_contra! hn2
     have h1 : n.factorization p = 1 := by omega
-    exact hpH (hs ▸ mem_filter.mpr ⟨hpf, hp2, h1⟩)
-  obtain ⟨hq5, e5⟩ := head_mem hs (by decide : 5 ∈ head)
-  obtain ⟨hq13, e13⟩ := head_mem hs (by decide : 13 ∈ head)
+    exact hpS (mem_filter.mpr ⟨hpf, hp2, h1⟩)
+  obtain ⟨hq5, e5⟩ := in_head 5 (by decide)
+  obtain ⟨hq13, e13⟩ := in_head 13 (by decide)
   have h3 : ¬3 ∣ block n p := by
     intro hd
     have eq := single_donor hn (by decide : Nat.Prime 3) (by decide)
-      (head_mem hs (by decide : 3 ∈ head)).2 hq5 hpf (by norm_num [e5]) hd
+      (in_head 3 (by decide)).2 hq5 hpf (by norm_num [e5]) hd
     omega
   have h7 : ¬7 ∣ block n p := by
     intro hd
     have eq := single_donor hn (by decide : Nat.Prime 7) (by decide)
-      (head_mem hs (by decide : 7 ∈ head)).2 hq13 hpf (by norm_num [e13]) hd
+      (in_head 7 (by decide)).2 hq13 hpf (by norm_num [e13]) hd
     exact hp13 eq.symm
   exact ⟨hpf, hpr, hp11, hp13, he, h3, h7⟩
+
+theorem repeated_mem {n p : ℕ} (hn : Erdos1052.IsUnitaryPerfect n) (hs : ordinary n = head)
+    (hp : p ∈ repeated n) :
+    p ∈ n.primeFactors ∧ p.Prime ∧ 11 ≤ p ∧ p ≠ 13 ∧ 2 ≤ n.factorization p ∧
+      ¬3 ∣ block n p ∧ ¬7 ∣ block n p :=
+  outside_ordinary_mem hn (by rw [hs]) (by simpa only [hs, repeated] using hp)
+
+/-- The factor 5+1 supplies all of 3, so the binary block cannot supply 3. -/
+theorem even_binary_exp_of_ordinary_three_five {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hthree : 3 ∈ ordinary n) (hfive : 5 ∈ ordinary n) : Even (n.factorization 2) := by
+  by_contra he
+  obtain ⟨k, hk⟩ := Nat.not_even_iff_odd.mp he
+  have hsource : 3 ∣ block n 2 := by
+    apply Nat.modEq_zero_iff_dvd.mp
+    unfold block
+    rw [hk, pow_add, pow_mul]
+    have period : (2:ℕ)^2 ≡ 1 [MOD 3] := by decide
+    calc
+      _ ≡ 1+1^k*2^1 [MOD 3] := (period.pow k |>.mul_right _).add_left _
+      _ ≡ 0 [MOD 3] := by simp
+  have h2 := two_mem_of_exp_pos hn.2.ne' (by omega)
+  obtain ⟨h5, _, e5⟩ := mem_filter.mp hfive
+  have h3 := (mem_filter.mp hthree).2.2
+  have eq := single_donor hn (by decide : Nat.Prime 3) (by decide) h3
+    h2 h5 hsource (by norm_num [e5])
+  omega
+
+theorem even_binary_exp_of_four {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hs : ordinary n = head) : Even (n.factorization 2) :=
+  even_binary_exp_of_ordinary_three_five hn
+    (hs.symm ▸ (by decide : 3 ∈ head)) (hs.symm ▸ (by decide : 5 ∈ head))
 
 private theorem source65 {a : ℕ} (ha : a % 12 = 6) : 65 ∣ 1 + 2^a := by
   have e : a = 12 * (a / 12) + 6 := by omega
@@ -344,6 +381,14 @@ theorem abundance_product {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n) :
   rw [← inv_inv (∏ p ∈ n.primeFactors, abundance n p), h]
   norm_num
 
+private theorem head_abundance_product {n : ℕ} (hs : head ⊆ ordinary n) :
+    (∏ p ∈ head, abundance n p) = 128/65 := by
+  have e3 := (mem_filter.mp (hs (by decide : 3 ∈ head))).2.2
+  have e5 := (mem_filter.mp (hs (by decide : 5 ∈ head))).2.2
+  have e7 := (mem_filter.mp (hs (by decide : 7 ∈ head))).2.2
+  have e13 := (mem_filter.mp (hs (by decide : 13 ∈ head))).2.2
+  norm_num [head, abundance, e3, e5, e7, e13]
+
 /-- After removing the binary component and the four simple odd factors, the
 remaining abundance is determined by the binary exponent. -/
 theorem repeated_abundance_product {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
@@ -352,12 +397,7 @@ theorem repeated_abundance_product {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
   have hsplit : (∏ p ∈ repeated n, abundance n p) *
       (∏ p ∈ insert 2 head, abundance n p) = 2 :=
     (prod_sdiff (binary_head_subset hn.2.ne' ha hs)).trans (abundance_product hn)
-  have hsimple : (∏ p ∈ head, abundance n p) = 128/65 := by
-    have e3 := (head_mem hs (by decide : 3 ∈ head)).2
-    have e5 := (head_mem hs (by decide : 5 ∈ head)).2
-    have e7 := (head_mem hs (by decide : 7 ∈ head)).2
-    have e13 := (head_mem hs (by decide : 13 ∈ head)).2
-    norm_num [head, abundance, e3, e5, e7, e13]
+  have hsimple := head_abundance_product (n := n) (by rw [hs] : head ⊆ ordinary n)
   rw [prod_insert (by decide : 2 ∉ head), hsimple] at hsplit
   apply (eq_div_iff (abundance_pos n 2).ne').mpr
   change (∏ p ∈ repeated n, abundance n p) * abundance n 2 = 65/64
@@ -576,6 +616,268 @@ theorem five_le_ordinary_of_mod12 {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
   exact ordinary_ne_four_of_mod12 hn ha hmod (ordinary_eq_four hn (by omega) (by omega))
 
 #print axioms ordinary_eq_four
+#print axioms even_binary_exp_of_four
 #print axioms five_le_ordinary_of_mod12
+
+
+theorem repeated_loss_lower {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (ha : 0 < n.factorization 2) (hs : ordinary n = head) :
+    1 - (64/65)*(1+1/(2:ℚ)^n.factorization 2) ≤ ∑ p ∈ repeated n, loss n p := by
+  have hdef := product_deficit (repeated n) (loss n) (loss_nonneg n) (loss_le_one n)
+  have hrec : (∏ p ∈ repeated n, (1 - loss n p)) =
+      (64/65)*(1+1/(2:ℚ)^n.factorization 2) := by
+    calc
+      _ = (∏ p ∈ repeated n, abundance n p)⁻¹ := by
+        rw [← prod_inv_distrib]
+        exact prod_congr rfl fun p hp => (abundance_inv_eq_loss (repeated_mem hn hs hp).2.1.pos).symm
+      _ = _ := by rw [repeated_abundance_product hn ha hs, inv_div]; ring
+  rw [hrec] at hdef
+  linarith
+
+private def minimumWithoutElevenSquare (p : ℕ) : ℕ :=
+  if p = 11 then 4 else minimumExponent p
+
+private theorem no_eleven_small_deficit :
+    (∑ p ∈ smallPrimes, (1:ℚ) / ((p ^ minimumWithoutElevenSquare p : ℕ) + (1:ℚ))) <
+      624/100000 := by
+  decide +kernel
+
+private theorem loss_le_of_component_lower {n p d e : ℕ} (hp : 0 < p)
+    (hd : d ≤ p) (he : e ≤ n.factorization p) :
+    loss n p ≤ (1:ℚ) / ((d^e : ℕ) + (1:ℚ)) := by
+  have h : d^e ≤ p^n.factorization p :=
+    (Nat.pow_le_pow_left hd e).trans (Nat.pow_le_pow_right hp he)
+  unfold loss block
+  apply one_div_le_one_div_of_le (by positivity)
+  push_cast
+  exact_mod_cast (by omega : d^e+1 ≤ 1+p^n.factorization p)
+
+private theorem one_donor_loss_bound {n t : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (ht : t.Prime) (ht2 : t ≠ 2) (he : n.factorization t = 1)
+    (S : Finset ℕ) (U : ℚ) (hU : 0 ≤ U)
+    (hS : ∀ p ∈ S, p ∈ n.primeFactors ∧ t ∣ block n p ∧ loss n p ≤ U) :
+    (∑ p ∈ S, loss n p) ≤ U := by
+  have hcard : S.card ≤ 1 := by
+    apply card_le_one.mpr
+    intro p hp q hq
+    obtain ⟨hpf, hd, _⟩ := hS p hp
+    obtain ⟨hqf, hg, _⟩ := hS q hq
+    exact single_donor hn ht ht2 he hpf hqf hd hg
+  calc
+    _ ≤ ∑ _p ∈ S, U := sum_le_sum (fun p hp => (hS p hp).2.2)
+    _ = (S.card : ℚ)*U := by simp
+    _ ≤ 1*U := mul_le_mul_of_nonneg_right (by exact_mod_cast hcard) hU
+    _ = U := one_mul _
+
+-- Through 30, no prime can supply 13 when squared.
+private theorem no_thirteen_from_small_squares :
+    ∀ p ∈ (Finset.Icc 11 30).filter (fun p => p.Prime ∧ p ≠ 13), ¬ 13 ∣ 1+p^2 := by
+  decide +kernel
+
+/-- If 11 is absent or nonsquare, the repeated odd components have uniformly
+small reciprocal deficit, provided the 3 and 7 valuations are spent elsewhere
+and 5 and 13 can occur as donors at most once apiece. -/
+theorem loss_lt_without_eleven_square {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hfive : n.factorization 5 = 1) (hthirteen : n.factorization 13 = 1)
+    {R : Finset ℕ}
+    (hR : ∀ p ∈ R, p ∈ n.primeFactors ∧ p.Prime ∧ 11 ≤ p ∧ p ≠ 13 ∧
+      2 ≤ n.factorization p ∧ ¬3 ∣ block n p ∧ ¬7 ∣ block n p)
+    (h11 : n.factorization 11 ≠ 2) :
+    (∑ p ∈ R, loss n p) < 1173/100000 := by
+  let good := R.filter (fun p => (block n p).Coprime 1365)
+  let bad := R.filter (fun p => ¬(block n p).Coprime 1365)
+  let bad5 := bad.filter (fun p => 5 ∣ block n p)
+  let bad13 := bad.filter (fun p => ¬5 ∣ block n p)
+  have hmin p (hp : p ∈ R) : (if p = 11 then 3 else 2) ≤ n.factorization p := by
+    have he := (hR p hp).2.2.2.2.1
+    split
+    · rename_i eq
+      subst p
+      omega
+    · exact he
+  have hgood : (∑ p ∈ good, loss n p) < 724/100000 := by
+    have h := repeated_deficit_of_minimum good minimumWithoutElevenSquare (624/100000)
+      (fun p hp => by
+        obtain ⟨hm, hc⟩ := mem_filter.mp hp
+        obtain ⟨_, hpr, hlo, hne, he, _, _⟩ := hR p hm
+        have hbase := minimumExponent_le he (by simpa only [block, Nat.add_comm] using hc)
+        refine ⟨hpr, hlo, hne, he, ?_⟩
+        unfold minimumWithoutElevenSquare
+        split
+        · rename_i e
+          subst p
+          have h3 : 3 ≤ n.factorization 11 := by simpa using hmin 11 hm
+          have hne : n.factorization 11 ≠ 3 := by
+            intro eq
+            exact (by decide : ¬(1 + (11:ℕ)^3).Coprime 1365) (by
+              simpa only [block, eq] using hc)
+          omega
+        · exact hbase) no_eleven_small_deficit
+    linarith
+  have hbudget p (hp : p ∈ bad) : 5 ∣ block n p ∨ 13 ∣ block n p := by
+    obtain ⟨hm, hnc⟩ := mem_filter.mp hp
+    obtain ⟨_, _, _, _, _, hn3, hn7⟩ := hR p hm
+    by_contra! hnot
+    have c3 := (by decide : Nat.Prime 3).coprime_iff_not_dvd.mpr hn3
+    have c5 := (by decide : Nat.Prime 5).coprime_iff_not_dvd.mpr hnot.1
+    have c7 := (by decide : Nat.Prime 7).coprime_iff_not_dvd.mpr hn7
+    have c13 := (by decide : Nat.Prime 13).coprime_iff_not_dvd.mpr hnot.2
+    have hc := Nat.coprime_mul_iff_left.mpr
+      ⟨Nat.coprime_mul_iff_left.mpr ⟨Nat.coprime_mul_iff_left.mpr ⟨c3, c5⟩, c7⟩, c13⟩
+    exact hnc hc.symm
+  have hbad5 : (∑ p ∈ bad5, loss n p) ≤ 1/290 := by
+    apply one_donor_loss_bound hn (by decide : Nat.Prime 5) (by decide) hfive _ _
+      (by norm_num)
+    intro p hp
+    obtain ⟨hb, hd⟩ := mem_filter.mp hp
+    have hm := (mem_filter.mp hb).1
+    obtain ⟨hpf, hpr, hlo, hne, he, _, _⟩ := hR p hm
+    refine ⟨hpf, hd, ?_⟩
+    by_cases hp17 : 17 ≤ p
+    · exact (loss_le_of_component_lower hpr.pos hp17 he).trans (by norm_num)
+    · have eq : p = 11 := by interval_cases p <;> norm_num at *
+      subst p
+      have h3 : 3 ≤ n.factorization 11 := by simpa using hmin 11 hm
+      exact (loss_le_of_exponent_le (by decide : 0 < 11) h3).trans (by norm_num)
+  have hbad13 : (∑ p ∈ bad13, loss n p) ≤ 1/962 := by
+    apply one_donor_loss_bound hn (by decide : Nat.Prime 13) (by decide) hthirteen _ _
+      (by norm_num)
+    intro p hp
+    obtain ⟨hb, hn5⟩ := mem_filter.mp hp
+    have hd := (hbudget p hb).resolve_left hn5
+    have hm := (mem_filter.mp hb).1
+    obtain ⟨hpf, hpr, hlo, hne, he, _, _⟩ := hR p hm
+    refine ⟨hpf, hd, ?_⟩
+    by_cases hp31 : 31 ≤ p
+    · exact (loss_le_of_component_lower hpr.pos hp31 he).trans (by norm_num)
+    · have h3 : 3 ≤ n.factorization p := by
+        by_contra! h
+        have h2 : n.factorization p = 2 := by omega
+        exact no_thirteen_from_small_squares p (mem_filter.mpr
+          ⟨mem_Icc.mpr ⟨hlo, by omega⟩, hpr, hne⟩) (by simpa only [block, h2] using hd)
+      exact (loss_le_of_component_lower hpr.pos hlo h3).trans (by norm_num)
+  have hbad : (∑ p ∈ bad5, loss n p) + (∑ p ∈ bad13, loss n p) =
+      ∑ p ∈ bad, loss n p := sum_filter_add_sum_filter_not bad _ _
+  have hsplit : (∑ p ∈ good, loss n p) + (∑ p ∈ bad, loss n p) =
+      ∑ p ∈ R, loss n p := sum_filter_add_sum_filter_not R _ _
+  linarith
+
+/-- The four-simple-prime configuration requires the exact component 11². -/
+theorem eleven_exp_two {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (ha : 10 ≤ n.factorization 2) (hs : ordinary n = head) :
+    n.factorization 11 = 2 := by
+  by_contra h11
+  have h5 := (head_mem hs (by decide : 5 ∈ head)).2
+  have h13 := (head_mem hs (by decide : 13 ∈ head)).2
+  have hhigh := loss_lt_without_eleven_square hn h5 h13 (fun _ hp =>
+    repeated_mem hn hs hp) h11
+  have hlow := repeated_loss_lower hn (by omega) hs
+  have h2 : 1+1/(2:ℚ)^n.factorization 2 ≤ 1+1/1024 :=
+    (abundance_le (by decide : 0 < 2) ha).trans (by norm_num)
+  linarith
+
+/-- A fifth simple prime sufficiently far beyond the four fixed ones still
+leaves enough reciprocal deficit to force the component 11². -/
+theorem eleven_exp_two_with_large_fifth {n q : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (ha : 10 ≤ n.factorization 2) (hq : 366 ≤ q)
+    (hs : ordinary n = insert q head) :
+    n.factorization 11 = 2 := by
+  by_contra h11
+  let H := insert 2 (insert q head)
+  let R := n.primeFactors \ H
+  have hhead : head ⊆ ordinary n := by rw [hs]; exact subset_insert _ _
+  have h5 := (mem_filter.mp (hhead (by decide : 5 ∈ head))).2.2
+  have h13 := (mem_filter.mp (hhead (by decide : 13 ∈ head))).2.2
+  have hq2 : q ≠ 2 := by omega
+  have hqH : q ∉ head := by simp [head]; omega
+  have hqe := (mem_filter.mp (hs.symm ▸ mem_insert_self q head : q ∈ ordinary n)).2.2
+  have hR p (hp : p ∈ R) := outside_ordinary_mem hn hhead (p := p) (by simpa only [hs] using hp)
+  have hH : H ⊆ n.primeFactors := by
+    intro p hp
+    rcases mem_insert.mp hp with rfl | hh
+    · exact two_mem_of_exp_pos hn.2.ne' (by omega)
+    · exact (mem_filter.mp (hs.symm ▸ hh : p ∈ ordinary n)).1
+  have hsplit : (∏ p ∈ R, abundance n p) * (∏ p ∈ H, abundance n p) = 2 :=
+    (prod_sdiff hH).trans (abundance_product hn)
+  have hHv : (∏ p ∈ H, abundance n p) = abundance n 2 * (abundance n q * (128/65)) := by
+    have hh : 2 ∉ insert q head := by
+      simp only [mem_insert, not_or]
+      exact ⟨Ne.symm hq2, by decide⟩
+    rw [prod_insert hh, prod_insert hqH, head_abundance_product hhead]
+  rw [hHv] at hsplit
+  have hrec : (∏ p ∈ R, (1 - loss n p)) =
+      (64/65)*abundance n 2 * abundance n q := by
+    rw [← prod_congr rfl (fun p hp => abundance_inv_eq_loss (hR p hp).2.1.pos),
+      prod_inv_distrib, ← one_div]
+    apply (div_eq_iff (prod_pos (fun p _ => abundance_pos n p)).ne').mpr
+    linear_combination -(1/2:ℚ) * hsplit
+  have hdef := product_deficit R (loss n) (loss_nonneg n) (loss_le_one n)
+  rw [hrec] at hdef
+  have hhi := loss_lt_without_eleven_square hn h5 h13 hR h11
+  have h₂ : abundance n 2 ≤ 1+1/1024 :=
+    (abundance_le (by decide : 0 < 2) ha).trans (by norm_num)
+  have hq' : abundance n q ≤ 1+1/366 := by
+    unfold abundance
+    rw [hqe, pow_one]
+    have hcast : (366:ℚ) ≤ q := by exact_mod_cast hq
+    exact add_le_add_right (one_div_le_one_div_of_le (by norm_num) hcast) _
+  have hcmp := mul_le_mul h₂ hq' (abundance_pos n q).le (by norm_num)
+  nlinarith only [hdef, hhi, hcmp]
+
+/-- A smaller fifth simple prime leaves too little abundance for 11². -/
+theorem eleven_ne_two_with_small_fifth {n q : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hql : 13 < q) (hqu : q ≤ 136) (hs : insert q head ⊆ ordinary n) :
+    n.factorization 11 ≠ 2 := by
+  intro h11
+  have hp11 : Nat.Prime 11 := by decide
+  have hd11 := (hp11.dvd_iff_one_le_factorization hn.2.ne').mpr (by omega : 1 ≤ n.factorization 11)
+  have hm11 := Nat.mem_primeFactors.mpr ⟨hp11, hd11, hn.2.ne'⟩
+  have hhead : head ⊆ ordinary n := fun p hp => hs (mem_insert_of_mem hp)
+  have hqE := (mem_filter.mp (hs (mem_insert_self q head))).2.2
+  have hqH : q ∉ head := by simp [head]; omega
+  have h11H : 11 ∉ insert q head := by
+    simp only [mem_insert, not_or]
+    exact ⟨by omega, by decide⟩
+  have hsub : insert 11 (insert q head) ⊆ n.primeFactors := by
+    intro p hp
+    rcases mem_insert.mp hp with rfl | hh
+    · exact hm11
+    · exact (mem_filter.mp (hs hh)).1
+  have hmono p : 1 ≤ abundance n p := by
+    unfold abundance
+    exact le_add_of_nonneg_right (by positivity)
+  have hp : (∏ p ∈ insert 11 (insert q head), abundance n p) ≤ 2 := by
+    rw [← abundance_product hn]
+    exact prod_le_prod_of_subset_of_one_le hsub
+      (fun p _ => zero_le_one.trans (hmono p)) (fun p _ _ => hmono p)
+  rw [prod_insert h11H, prod_insert hqH, head_abundance_product hhead] at hp
+  have h11A : abundance n 11 = 1+1/121 := by norm_num [abundance, h11]
+  have hqA : 1+1/136 ≤ abundance n q := by
+    unfold abundance
+    rw [hqE, pow_one]
+    have hp : (0:ℚ) < q := by exact_mod_cast (by omega : 0 < q)
+    have hle : (q:ℚ) ≤ 136 := by exact_mod_cast hqu
+    exact add_le_add_right (one_div_le_one_div_of_le hp hle) _
+  rw [h11A] at hp
+  linarith only [hp, hqA]
+
+/-- The block belonging to 11² forces 61 among the prime factors. -/
+theorem sixty_one_mem_of_eleven {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (he : n.factorization 11 = 2) : 61 ∈ n.primeFactors := by
+  have hpr11 : Nat.Prime 11 := by decide
+  have hd11 : 11 ∣ n := (hpr11.dvd_iff_one_le_factorization hn.2.ne').mpr (by omega)
+  have hm11 : 11 ∈ n.primeFactors := Nat.mem_primeFactors.mpr ⟨hpr11, hd11, hn.2.ne'⟩
+  have hblock : 61 ∣ block n 11 := by norm_num [block, he]
+  have htotal := hblock.trans (dvd_prod_of_mem (block n) hm11)
+  change 61 ∣ ∏ p ∈ n.primeFactors, (1 + p ^ n.factorization p) at htotal
+  rw [prod_eq_two_mul hn] at htotal
+  have hpr61 : Nat.Prime 61 := by decide
+  have hd61 := (hpr61.dvd_mul.mp htotal).resolve_left (by decide)
+  exact Nat.mem_primeFactors.mpr ⟨hpr61, hd61, hn.2.ne'⟩
+
+#print axioms eleven_exp_two
+#print axioms eleven_exp_two_with_large_fifth
+#print axioms eleven_ne_two_with_small_fifth
+#print axioms sixty_one_mem_of_eleven
 
 end Erdos1052Four
