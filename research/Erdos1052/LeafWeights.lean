@@ -12,80 +12,86 @@ private def weight (p : ℕ) : ℚ := ((p : ℚ) - 1) / p
 def terminalLoss (p : ℕ) : ℚ := 2 / ((p : ℚ) + 1)
 def terminalFactor (p : ℕ) : ℚ := ((p : ℚ) - 1) / ((p : ℚ) + 1)
 
-/-- One chosen predecessor per vertex suffices to lose only the terminal
-factors. There is no bound on the depth or number of branches. -/
+/-- An injective choice of child cancels its weight against the product of
+all vertex weights. The remaining lower bound charges only terminals. -/
+theorem product_ge_weighted_terminals (S : Finset ℕ) (child : ℕ → ℕ) (w : ℕ → ℚ)
+    (hw : ∀ p ∈ S, 0 < w p ∧ w p ≤ 1)
+    (hstep : ∀ p ∈ S, child p ∈ S → w (child p) ≤ w p * ((p:ℚ)/((p:ℚ)+1)))
+    (hinj : ∀ p ∈ S, ∀ q ∈ S, child p ∈ S → child p = child q → p = q) :
+    (∏ p ∈ S.filter (fun p => child p ∉ S), w p * ((p:ℚ)/((p:ℚ)+1))) ≤
+      ∏ p ∈ S, (p:ℚ)/((p:ℚ)+1) := by
+  let A := S.filter (fun p => child p ∈ S)
+  let L := S.filter (fun p => child p ∉ S)
+  let g (p : ℕ) := w p * ((p:ℚ)/((p:ℚ)+1))
+  let f (p : ℕ) := if child p ∈ S then w (child p) else g p
+  have hg (p : ℕ) (hp : p ∈ S) : 0 ≤ g p := mul_nonneg (hw p hp).1.le (by positivity)
+  have hpoint (p : ℕ) (hp : p ∈ S) : f p ≤ g p := by
+    by_cases hc : child p ∈ S
+    · simpa [f,hc,g] using hstep p hp hc
+    · simp [f,hc]
+  have hnonneg (p : ℕ) (hp : p ∈ S) : 0 ≤ f p := by
+    by_cases hc : child p ∈ S
+    · simpa [f,hc] using (hw _ hc).1.le
+    · simpa [f,hc] using hg p hp
+  have himage : A.image child ⊆ S := by
+    intro p hp
+    obtain ⟨q,hq,rfl⟩ := mem_image.mp hp
+    exact (mem_filter.mp hq).2
+  have heq : ∏ p ∈ A.image child, w p = ∏ p ∈ A, w (child p) :=
+    prod_image (fun p hp q hq eq =>
+      hinj p (mem_filter.mp hp).1 q (mem_filter.mp hq).1 (mem_filter.mp hp).2 eq)
+  have wsub : (∏ p ∈ S, w p) ≤ ∏ p ∈ A.image child, w p :=
+    prod_le_prod_of_subset_of_le_one himage
+      (fun p hp => (hw p hp).1.le) (fun p hp _ => (hw p hp).2)
+  have hfactor : (∏ p ∈ A, w (child p)) * (∏ p ∈ L, g p) =
+      ∏ p ∈ S, f p := by
+    rw [← prod_filter_mul_prod_filter_not S (fun p => child p ∈ S) f]
+    congr 1
+    · apply prod_congr rfl
+      intro p hp
+      simp [f,(mem_filter.mp hp).2]
+    · apply prod_congr rfl
+      intro p hp
+      simp [f,(mem_filter.mp hp).2]
+  have hL : 0 ≤ ∏ p ∈ L, g p := prod_nonneg (fun p hp => hg p (mem_filter.mp hp).1)
+  apply le_of_mul_le_mul_left ?_ (prod_pos (fun p hp => (hw p hp).1))
+  calc
+    _ ≤ (∏ p ∈ A.image child, w p) * ∏ p ∈ L, g p := mul_le_mul_of_nonneg_right wsub hL
+    _ = ∏ p ∈ S, f p := by rw [heq,hfactor]
+    _ ≤ ∏ p ∈ S, g p := prod_le_prod hnonneg hpoint
+    _ = _ := prod_mul_distrib
+
+/-- With the weights (p-1)/p, only the terminal factors (p-1)/(p+1)
+remain. The proof has no bound on the depth or number of branches. -/
 theorem product_ge_terminals (S : Finset ℕ) (child : ℕ → ℕ)
     (hp : ∀ p ∈ S, 1 < p)
     (hdouble : ∀ p ∈ S, child p ∈ S → 2 * child p ≤ p + 1)
     (hinj : ∀ p ∈ S, ∀ q ∈ S, child p ∈ S → child p = child q → p = q) :
     (∏ p ∈ S.filter (fun p => child p ∉ S), terminalFactor p) ≤
-        ∏ p ∈ S, (p : ℚ) / ((p : ℚ) + 1) := by
-  let A := S.filter (fun p => child p ∈ S)
-  let L := S.filter (fun p => child p ∉ S)
-  let f (p : ℕ) := if child p ∈ S then weight (child p) else terminalFactor p
+      ∏ p ∈ S, (p : ℚ) / ((p : ℚ) + 1) := by
   have hpos (p : ℕ) (h : p ∈ S) : (1 : ℚ) < p := by exact_mod_cast hp p h
-  have wpos (p : ℕ) (h : p ∈ S) : 0 < weight p := by
+  have hw (p : ℕ) (h : p ∈ S) : 0 < weight p ∧ weight p ≤ 1 := by
     have hh := hpos p h
     unfold weight
-    positivity
-  have wle (p : ℕ) (h : p ∈ S) : weight p ≤ 1 := by
+    exact ⟨by positivity, (div_le_one (by positivity)).mpr (by linarith)⟩
+  have heq (p : ℕ) (h : p ∈ S) :
+      weight p * ((p : ℚ) / ((p : ℚ) + 1)) = terminalFactor p := by
     have hh := hpos p h
-    apply (div_le_one (by positivity)).mpr
-    linarith
-  have lpos (p : ℕ) (h : p ∈ S) : 0 < terminalFactor p := by
-    have hh := hpos p h
-    unfold terminalFactor
-    positivity
-  have wprod : 0 < ∏ p ∈ S, weight p := prod_pos wpos
-  have hpoint (p : ℕ) (h : p ∈ S) :
-      f p ≤ weight p * ((p : ℚ) / ((p : ℚ) + 1)) := by
-    have hp0 : (0 : ℚ) < p := by have := hpos p h; linarith
-    have eq : weight p * ((p : ℚ) / ((p : ℚ) + 1)) = terminalFactor p := by
-      unfold weight terminalFactor
-      field_simp
-    rw [eq]
-    simp only [f]
-    split
-    · rename_i hc
-      have hq0 : (0 : ℚ) < child p := by have := hpos _ hc; linarith
-      have hineq : 2 * (child p : ℚ) ≤ p + 1 := by exact_mod_cast hdouble p h hc
-      unfold weight terminalFactor
-      apply (div_le_div_iff₀ hq0 (by positivity)).mpr
-      nlinarith only [hineq]
-    · rfl
-  have hnonneg (p : ℕ) (h : p ∈ S) : 0 ≤ f p := by
-    by_cases hc : child p ∈ S
-    · simpa [f, hc] using (wpos _ hc).le
-    · simpa [f, hc] using (lpos p h).le
-  have himage : A.image child ⊆ S := by
-    intro p h
-    obtain ⟨q, hq, rfl⟩ := mem_image.mp h
-    exact (mem_filter.mp hq).2
-  have heq : ∏ p ∈ A.image child, weight p = ∏ p ∈ A, weight (child p) :=
-    prod_image (fun p hp' q hq' eq =>
-      hinj p (mem_filter.mp hp').1 q (mem_filter.mp hq').1 (mem_filter.mp hp').2 eq)
-  have wsub : (∏ p ∈ S, weight p) ≤ ∏ p ∈ A.image child, weight p := by
-    exact prod_le_prod_of_subset_of_le_one himage
-      (fun p hp' => (wpos p hp').le) (fun p hp' _ => wle p hp')
-  have hfactor : (∏ p ∈ A, weight (child p)) * (∏ p ∈ L, terminalFactor p) =
-      ∏ p ∈ S, f p := by
-    rw [← prod_filter_mul_prod_filter_not S (fun p => child p ∈ S) f]
-    congr 1
-    · apply prod_congr rfl
-      intro p hp'
-      simp [f, (mem_filter.mp hp').2]
-    · apply prod_congr rfl
-      intro p hp'
-      simp [f, (mem_filter.mp hp').2]
-  have hL : 0 ≤ ∏ p ∈ L, terminalFactor p :=
-    prod_nonneg (fun p hp' => (lpos p (mem_filter.mp hp').1).le)
-  apply le_of_mul_le_mul_left ?_ wprod
-  calc
-    _ ≤ (∏ p ∈ A.image child, weight p) * (∏ p ∈ L, terminalFactor p) :=
-      mul_le_mul_of_nonneg_right wsub hL
-    _ = ∏ p ∈ S, f p := by rw [heq, hfactor]
-    _ ≤ ∏ p ∈ S, weight p * ((p : ℚ) / ((p : ℚ) + 1)) := prod_le_prod hnonneg hpoint
-    _ = _ := prod_mul_distrib
+    unfold weight terminalFactor
+    field_simp
+  have hstep (p : ℕ) (h : p ∈ S) (hc : child p ∈ S) :
+      weight (child p) ≤ weight p * ((p : ℚ) / ((p : ℚ) + 1)) := by
+    rw [heq p h]
+    have hq0 : (0:ℚ) < child p := by have := hpos _ hc; linarith
+    have hineq : 2 * (child p : ℚ) ≤ p + 1 := by exact_mod_cast hdouble p h hc
+    unfold weight terminalFactor
+    apply (div_le_div_iff₀ hq0 (by positivity)).mpr
+    nlinarith only [hineq]
+  have h := product_ge_weighted_terminals S child weight hw hstep hinj
+  have hL : (∏ p ∈ S.filter (fun p => child p ∉ S), terminalFactor p) =
+      ∏ p ∈ S.filter (fun p => child p ∉ S), weight p * ((p:ℚ)/((p:ℚ)+1)) :=
+    prod_congr rfl (fun p hp => (heq p (mem_filter.mp hp).1).symm)
+  exact hL.le.trans h
 
 def ordinary (n : ℕ) := (n.primeFactors.erase 2).filter (fun p => n.factorization p = 1)
 

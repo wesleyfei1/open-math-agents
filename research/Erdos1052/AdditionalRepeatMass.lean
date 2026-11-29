@@ -95,7 +95,7 @@ theorem marked_terminal_loss_le (B R L : Finset ℕ)
 
 #print axioms marked_terminal_loss_le
 
-private theorem euler_product_le (S : Finset ℕ) (hS : ∀ q ∈ S, q.Prime)
+theorem euler_product_le (S : Finset ℕ) (hS : ∀ q ∈ S, q.Prime)
     {b : ℚ} (hb : (∑ q ∈ S, (1:ℚ)/q) ≤ b) (hb1 : b < 1) :
     (∏ q ∈ S, (q:ℚ)/((q:ℚ)-1)) ≤ 1/(1-b) := by
   have hd := deficit_ge S (fun q => (1:ℚ)/q)

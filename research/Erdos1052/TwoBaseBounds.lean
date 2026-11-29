@@ -8,14 +8,13 @@ open Finset
 open OMA.R_Erdos1052_erdos_1052_R1 (prod_primeFactors_pow_self)
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R1 (branch_none)
 
-private theorem shape_of_pair {n p r s : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
-    (hthree : ¬3 ∣ n) (hrs : r < s) (hR : repeated n = {r,s}) (hp : p ∈ terminals n) :
+theorem shape_of_terminal_with_two_anchors {n p r s : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hthree : ¬3 ∣ n) (hrs : r < s) (hr : r ∈ repeated n) (hs : s ∈ repeated n)
+    (hp : p ∈ terminals n) (hsub : (p+1).primeFactors ⊆ insert 2 ({r,s}:Finset ℕ)) :
     p.Prime ∧ p%3 = 1 ∧ p≠r ∧ p≠s ∧
       ∃ i j k : ℕ, p+1 = 2^(i+1)*r^j*s^k := by
-  obtain ⟨hpr, hp2, hsub⟩ := terminal_member_facts hp
+  obtain ⟨hpr, hp2, _⟩ := terminal_member_facts hp
   obtain ⟨hpf, _, he⟩ := mem_ordinary.mp (mem_filter.mp hp).1
-  have hr : r ∈ repeated n := by simp [hR]
-  have hs : s ∈ repeated n := by simp [hR]
   have hr2 := ((mem_repeated hn.2.ne').mp hr).2.1
   have hs2 := ((mem_repeated hn.2.ne').mp hs).2.1
   have hnot (q : ℕ) (hq : q ∈ repeated n) : p ≠ q := by
@@ -34,7 +33,7 @@ private theorem shape_of_pair {n p r s : ℕ} (hn : Erdos1052.IsUnitaryPerfect n
   have hM0 : M ≠ 0 := by dsimp [M]; omega
   have hpos : 1 ≤ e := Nat.prime_two.factorization_pos_of_dvd hM0
     (even_iff_two_dvd.mp (hpr.odd_of_ne_two hp2).add_one)
-  have hsub' : M.primeFactors ⊆ insert 2 ({r,s}:Finset ℕ) := hR ▸ hsub
+  have hsub' : M.primeFactors ⊆ insert 2 ({r,s}:Finset ℕ) := hsub
   have hprod : (∏ q ∈ insert 2 ({r,s}:Finset ℕ), q^M.factorization q) = M := by
     rw [← prod_subset hsub' (f := fun q => q^M.factorization q)
       (fun q _ hq => by
@@ -200,9 +199,9 @@ theorem pair_prescription_of_card_two {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect
   · exact hchoose h (by omega) (by omega) hpq.symm
   · exact hchoose h (by omega) (by omega) (hpq.symm.trans (pair_comm p q))
 
-private def squareInverse (r : ℕ) : ℚ := (r:ℚ)^2/(1+(r:ℚ)^2)
+def squareInverse (r : ℕ) : ℚ := (r:ℚ)^2/(1+(r:ℚ)^2)
 
-private theorem square_inverse_le {n r : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+theorem square_inverse_le {n r : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
     (h : r ∈ repeated n) : squareInverse r ≤ invFactor n r := by
   obtain ⟨hp,_,hd⟩ := (mem_repeated hn.2.ne').mp h
   have hle := (hp.pow_dvd_iff_le_factorization hn.2.ne').mp hd
@@ -260,8 +259,11 @@ theorem terminal_shape_and_support_of_pair {n p r s : ℕ} (hn : Erdos1052.IsUni
     p.Prime ∧ p%3=1 ∧ p≠r ∧ p≠s ∧
       (p+1).primeFactors ⊆ insert 2 ({r,s}:Finset ℕ) ∧
       ∃ i j k : ℕ, p+1=2^(i+1)*r^j*s^k := by
-  obtain ⟨hpr,hmod,hr,hs,hshape⟩ := shape_of_pair hn hthree hrs hR hp
-  exact ⟨hpr,hmod,hr,hs,hR ▸ (terminal_member_facts hp).2.2,hshape⟩
+  have hsub : (p+1).primeFactors ⊆ insert 2 ({r,s}:Finset ℕ) :=
+    hR ▸ (terminal_member_facts hp).2.2
+  obtain ⟨hpr,hmod,hr,hs,hshape⟩ := shape_of_terminal_with_two_anchors hn hthree hrs
+    (by simp [hR]) (by simp [hR]) hp hsub
+  exact ⟨hpr,hmod,hr,hs,hsub,hshape⟩
 
 #print axioms terminal_product_ge_of_pair_head
 #print axioms pair_prescription_of_card_two
